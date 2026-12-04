@@ -1,1 +1,21 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-primary: #2563EB;
+    --color-secondary: #0F172A;
+    --color-bg: #F8FAFC;
+    --color-success: #16A34A;
+    --color-error: #DC2626;
+    --color-border: #E2E8F0;
+  }
+
+  html,
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
