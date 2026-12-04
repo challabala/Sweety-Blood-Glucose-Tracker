@@ -1,150 +1,266 @@
 # Sweety – Blood Glucose Tracker
 
-A fresher-level full-stack web application for tracking blood glucose readings.  
-Currently initialized at **Phase 1** (foundational frontend, backend, Prisma PostgreSQL setup, environment configuration, and health-check endpoint).
+A full-stack web application for logging daily blood glucose measurements and tracking **Daily**, **Month-to-Date**, and **Previous-Month** statistics. Built with React, Vite, Tailwind CSS, Node.js, Express, Prisma ORM, and Neon PostgreSQL.
 
 ---
 
-## Tech Stack
+## Project Overview
 
-- **Frontend:** React.js (Vite), JavaScript, Tailwind CSS, React Router, Axios
-- **Backend:** Node.js, Express.js, JavaScript, Prisma ORM
+Sweety helps individuals track up to four daily blood glucose readings across structured meal-time slots (`Morning`, `After Breakfast`, `After Lunch`, `After Dinner`). Every reading is persisted in PostgreSQL via Prisma ORM, protected by HTTP-only JWT cookie authentication, and aggregated cleanly in the database to deliver real-time daily, month-to-date, and previous-month analytics.
+
+---
+
+## Features
+
+- **User Authentication:** Register, login, logout, and persistent session verification (`GET /api/auth/me`) using `bcrypt` password hashing and HTTP-only JWT cookies.
+- **Glucose Reading CRUD:** Create, view, filter by date, update, and delete glucose readings with confirmation prompts.
+- **Strict Business Validations:**
+  - Glucose value required and constrained to integer values between `40` and `600` mg/dl.
+  - Strictly validates calendar dates (`YYYY-MM-DD`) and prevents future dates.
+  - Enforces one reading per slot per date per user via PostgreSQL unique constraint (`@@unique([userId, readingDate, slot])`).
+  - Enforces a maximum of four readings per day per user safely under concurrent requests using serializable transactions.
+- **Reports & Analytics:** Database-aggregated **Daily**, **Month-to-Date**, and **Previous-Month** reports (highest, lowest, 1-decimal rounded average, count, and friendly empty-state messages), including clean December-to-January year transitions.
+- **Responsive Healthcare UI:** Clean desktop and mobile interface built with React, Tailwind CSS, React Router, and Axios.
+
+---
+
+## Technology Stack
+
+- **Frontend:** React.js (Vite), JavaScript, Tailwind CSS v4, React Router, Axios
+- **Backend:** Node.js, Express.js v5, JavaScript, Prisma ORM v6
 - **Database:** PostgreSQL (Neon cloud database)
-- **Auth Dependencies (ready for Phase 2):** `jsonwebtoken`, `bcrypt`
+- **Authentication & Security:** JWT (`jsonwebtoken`), `bcrypt`, `cookie-parser`, HTTP-only cookies, CORS credentials
+- **Testing & Linting:** Node.js built-in test runner (`node:test`), `supertest`, `oxlint`
 
 ---
 
-## Project Structure
+## Project Folder Structure
 
 ```text
 sweety-glucose-tracker/
-├── client/                         # React + Vite frontend
+├── client/
 │   ├── src/
-│   │   ├── api/axios.js            # Shared Axios instance
-│   │   ├── components/Navbar.jsx   # Starter navigation bar
-│   │   ├── pages/Home.jsx          # Starter page checking GET /api/health
-│   │   ├── App.jsx                 # React Router configuration
+│   │   ├── api/                    # Centralized Axios client and API modules
+│   │   ├── components/             # Navbar, ProtectedRoute, ReadingForm, Modals, StatCard
+│   │   ├── context/                # AuthContext and useAuth hook
+│   │   ├── pages/                  # Register, Login, Dashboard, Form, History, Reports
+│   │   ├── utils/                  # Calendar date, slot labels, glucose status helpers
+│   │   ├── App.jsx                 # React Router routes and auth provider
 │   │   ├── index.css               # Tailwind CSS entry
-│   │   └── main.jsx                # React mount point
+│   │   └── main.jsx                # React root entry
+│   ├── tests/                      # Frontend utility unit tests
 │   ├── .env.example                # Frontend environment variable template
 │   ├── package.json
 │   └── vite.config.js
-├── server/                         # Node.js + Express backend
-│   ├── prisma/schema.prisma        # Prisma PostgreSQL datasource config
+├── server/
+│   ├── prisma/
+│   │   ├── migrations/             # Prisma PostgreSQL SQL migrations
+│   │   ├── schema.prisma           # User, Reading, ReadingSlot schema
+│   │   └── seed.js                 # Idempotent demo user & sample readings seed
 │   ├── src/
-│   │   ├── config/env.js           # Environment variable loader
-│   │   ├── config/prisma.js        # Shared PrismaClient instance
-│   │   ├── routes/health.routes.js # GET /api/health endpoint
-│   │   ├── app.js                  # Express app, CORS, JSON middleware
-│   │   └── server.js               # Server entry point
+│   │   ├── config/                 # Environment loader and PrismaClient singleton
+│   │   ├── controllers/            # Auth, Reading, and Report request handlers
+│   │   ├── middleware/             # JWT cookie requireAuth middleware
+│   │   ├── routes/                 # /api/health, /api/auth, /api/readings, /api/reports
+│   │   ├── utils/                  # JWT signing, cookie helpers, report date math
+│   │   ├── validators/             # Reusable reading and calendar date validators
+│   │   ├── app.js                  # Express app, CORS, JSON parser, error handler
+│   │   └── server.js               # Server startup listener
+│   ├── tests/                      # Auth, reading CRUD/validation, and report tests
 │   ├── .env.example                # Backend environment variable template
 │   └── package.json
 ├── .gitignore
+├── AGENTS.md
 └── README.md
 ```
 
 ---
 
-## Installation Commands Explained
+## Prerequisites
 
-If setting up from scratch, here is what each key command does:
-
-### Frontend (`client/`)
-- `npm create vite@latest client -- --template react` — Scaffolds a React app using Vite in plain JavaScript.
-- `npm install react-router-dom axios` — Installs client-side routing (`react-router-dom`) and HTTP client (`axios`).
-- `npm install -D tailwindcss @tailwindcss/vite` — Installs Tailwind CSS and its Vite plugin for utility-first styling.
-
-### Backend (`server/`)
-- `npm init -y` — Initializes `server/package.json`.
-- `npm install express cors dotenv @prisma/client jsonwebtoken bcrypt` — Installs the Express web server, CORS middleware, `.env` loader, Prisma query client, and JWT/password-hashing libraries for authentication.
-- `npm install -D nodemon prisma` — Installs `nodemon` (auto-restart server on save) and the `prisma` CLI for schema and migration management.
-- `npx prisma init --datasource-provider postgresql` — Initializes Prisma configured for PostgreSQL.
-- `npx prisma generate` — Generates the `@prisma/client` query client from `prisma/schema.prisma`.
+- **Node.js** v20+ (tested on Node v25.6.1)
+- **npm** v10+
+- A **Neon PostgreSQL** account and database ([neon.tech](https://neon.tech))
 
 ---
 
-## Local Setup Instructions
+## Installation Instructions
 
-### 1. Clone & Install Dependencies
+Clone the repository and install dependencies for both backend and frontend:
 
 ```bash
-# Install frontend dependencies
-cd client
-npm install
+git clone https://github.com/challabala/Sweety-Blood-Glucose-Tracker.git
+cd Sweety-Blood-Glucose-Tracker
 
 # Install backend dependencies
-cd ../server
+cd server
+npm install
+
+# Install frontend dependencies
+cd ../client
 npm install
 ```
 
-### 2. Configure Environment Variables
+---
 
-Copy the `.env.example` templates to `.env` in both `client/` and `server/`:
+## Neon PostgreSQL Database Setup
 
-**`client/.env`**
-```env
-VITE_API_URL=http://localhost:5000/api
+1. Sign in to [Neon](https://neon.tech) and create a new PostgreSQL project.
+2. Copy the **Connection String** (make sure `?sslmode=require` is included).
+3. Paste it into `DATABASE_URL` in `server/.env`.
+
+---
+
+## Environment Variable Setup
+
+Create `.env` files from the provided `.env.example` templates (never commit `.env` files).
+
+### Backend (`server/.env`)
+```bash
+cp server/.env.example server/.env
 ```
-
-**`server/.env`**
+Update `server/.env`:
 ```env
 PORT=5000
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
 DATABASE_URL="postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
-JWT_SECRET="replace_with_a_strong_random_secret"
+JWT_SECRET="replace_with_a_long_random_secret_at_least_32_chars"
+JWT_EXPIRES_IN="7d"
+COOKIE_NAME="sweety_token"
 ```
 
-> **Neon Database Tip:** Create a free PostgreSQL project on [Neon](https://neon.tech), copy the connection string (with `?sslmode=require`), and paste it into `DATABASE_URL` in `server/.env`. Never commit `.env` files to Git.
+### Frontend (`client/.env`)
+```bash
+cp client/.env.example client/.env
+```
+Verify `client/.env`:
+```env
+VITE_API_URL=http://localhost:5000/api
+```
 
-### 3. Generate Prisma Client
+---
+
+## Database Migration Instructions
+
+Generate the Prisma Client and apply migrations to your Neon PostgreSQL database:
 
 ```bash
 cd server
 npm run prisma:generate
+npm run prisma:migrate
 ```
 
 ---
 
-## Running the App
+## Seed Command
 
-Open two terminals:
+Populate the database with one demo account and sample readings spanning today, earlier in the current month, and the previous month (safe to run repeatedly):
 
-**Terminal 1 — Backend (`http://localhost:5000`)**
+```bash
+cd server
+npm run prisma:seed
+```
+
+---
+
+## How to Start Backend
+
 ```bash
 cd server
 npm run dev
 ```
+The API server starts on `http://localhost:5000` (health check: `GET http://localhost:5000/api/health`).
 
-**Terminal 2 — Frontend (`http://localhost:5173`)**
+---
+
+## How to Start Frontend
+
+Open a second terminal:
+
 ```bash
 cd client
 npm run dev
 ```
-
-Visit `http://localhost:5173` in your browser. The starter page automatically calls `GET /api/health` and displays the backend status.
-
----
-
-## Available NPM Scripts
-
-### Backend (`server/package.json`)
-- `npm run dev` — Start Express server with `nodemon` (development)
-- `npm start` — Start Express server with `node` (production)
-- `npm run prisma:generate` — Generate Prisma Client
-- `npm run prisma:migrate` — Run database migrations (`prisma migrate dev`)
-- `npm run prisma:studio` — Open Prisma Studio database viewer
-
-### Frontend (`client/package.json`)
-- `npm run dev` — Start Vite development server
-- `npm run build` — Build production bundle
-- `npm run preview` — Preview production build locally
-- `npm run lint` — Run linter checks
+The React app starts on `http://localhost:5173`.
 
 ---
 
-## API Endpoints (Phase 1)
+## API Endpoint Documentation
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Returns server status (`{ status: "ok", service, timestamp }`) |
+All protected endpoints authenticate via the HTTP-only `sweety_token` cookie (`withCredentials: true` in Axios).
+
+### Health
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Returns `{ status, service, timestamp }` |
+
+### Authentication (`/api/auth`)
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | Public | Register with `{ name, email, password }`; sets HTTP-only JWT cookie |
+| `POST` | `/api/auth/login` | Public | Login with `{ email, password }`; sets HTTP-only JWT cookie |
+| `POST` | `/api/auth/logout` | Public | Clears the HTTP-only JWT cookie |
+| `GET` | `/api/auth/me` | Protected | Returns authenticated user profile (`id`, `name`, `email`, `createdAt`) |
+
+### Glucose Readings (`/api/readings`)
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/readings` | Protected | Create reading `{ readingDate, slot, value }` |
+| `GET` | `/api/readings` | Protected | List authenticated user's readings (optional `?date=YYYY-MM-DD`) |
+| `GET` | `/api/readings/:id` | Protected | Get a single reading owned by the authenticated user |
+| `PUT` | `/api/readings/:id` | Protected | Update reading `{ readingDate, slot, value }` |
+| `DELETE` | `/api/readings/:id` | Protected | Delete reading owned by the authenticated user |
+
+### Reports (`/api/reports`)
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/reports?date=YYYY-MM-DD` | Protected | Returns `daily`, `monthToDate`, and `previousMonth` stats + daily readings |
+
+---
+
+## Testing Instructions
+
+### Backend Tests
+```bash
+cd server
+npm test
+```
+Runs unit and integration tests for authentication, reading CRUD/validation/concurrency, and report boundaries (`node --test`).
+
+### Frontend Tests, Lint & Build
+```bash
+cd client
+npm test
+npm run lint
+npm run build
+```
+
+---
+
+## Demo Login Credentials
+
+After running `npm run prisma:seed` in `server/`, sign in at `http://localhost:5173/login`:
+
+- **Email:** `demo@sweety.app`
+- **Password:** `DemoPassword123`
+
+*(Today has 3 of 4 slots seeded so you can immediately demonstrate adding a 4th reading in a live walkthrough, along with existing Month-to-Date and Previous-Month reports.)*
+
+---
+
+## Assumptions
+
+- Glucose measurements are recorded in **mg/dl** as whole integers between `40` and `600`.
+- Calendar dates follow `YYYY-MM-DD` without time-of-day components; PostgreSQL `DATE` columns are stored and queried at UTC midnight to avoid timezone off-by-one shifts.
+- Each user can log up to 4 readings per calendar date, corresponding to `MORNING`, `AFTER_BREAKFAST`, `AFTER_LUNCH`, and `AFTER_DINNER`.
+- Frontend and backend are developed on `localhost:5173` and `localhost:5000`; in production over HTTPS, `NODE_ENV=production` switches auth cookies to `Secure` + `SameSite=None`.
+
+---
+
+## Improvements for Future Versions
+
+- Password reset / email verification flow and profile settings (e.g., unit preference `mg/dl` vs `mmol/L`).
+- Interactive trend charts (7-day, 30-day, and slot-by-slot comparisons) and CSV/PDF export for doctor visits.
+- Optional notes/tags per reading (medication, meal details, exercise).
+- Rate limiting on `/api/auth/login` and `/api/auth/register` plus automated Playwright browser CI tests.
