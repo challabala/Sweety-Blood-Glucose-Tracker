@@ -5,6 +5,7 @@ const env = require('./config/env');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const readingRoutes = require('./routes/reading.routes');
+const reportRoutes = require('./routes/report.routes');
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use(cookieParser());
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/readings', readingRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Global error handler (avoids leaking stack traces or internals)
 app.use((err, _req, res, _next) => {
