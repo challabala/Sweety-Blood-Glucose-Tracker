@@ -8,4 +8,8 @@ const api = axios.create({
   },
 });
 
+export function getApiErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
+  return err?.response?.data?.error || err?.message || fallback;
+}
+
 export default api;

@@ -210,4 +210,22 @@ describe('Auth API (/api/auth)', () => {
       assert.equal(meRes.body.user.password, undefined);
     });
   });
+
+  describe('POST /api/auth/logout', () => {
+    it('clears the HTTP-only auth cookie and ends session', async () => {
+      const agent = request.agent(app);
+
+      await agent.post('/api/auth/register').send({
+        name: 'Dave',
+        email: 'dave@example.com',
+        password: 'DavePassword1',
+      });
+
+      const logoutRes = await agent.post('/api/auth/logout');
+      assert.equal(logoutRes.status, 200);
+
+      const meAfterLogout = await agent.get('/api/auth/me');
+      assert.equal(meAfterLogout.status, 401);
+    });
+  });
 });

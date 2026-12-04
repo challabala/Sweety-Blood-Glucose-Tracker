@@ -1,7 +1,7 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { signToken } = require('../utils/jwt');
-const { setAuthCookie } = require('../utils/authCookie');
+const { setAuthCookie, clearAuthCookie } = require('../utils/authCookie');
 const { SAFE_USER_SELECT } = require('../middleware/auth.middleware');
 
 const BCRYPT_SALT_ROUNDS = 10;
@@ -119,8 +119,16 @@ function getMe(req, res) {
   });
 }
 
+function logout(_req, res) {
+  clearAuthCookie(res);
+  return res.status(200).json({
+    message: 'Logged out successfully',
+  });
+}
+
 module.exports = {
   register,
   login,
   getMe,
+  logout,
 };
