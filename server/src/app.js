@@ -8,6 +8,7 @@ const readingRoutes = require('./routes/reading.routes');
 const reportRoutes = require('./routes/report.routes');
 
 const app = express();
+app.disable('x-powered-by');
 
 // Configure CORS so the React frontend can communicate with credentials (HTTP-only cookies)
 app.use(
@@ -17,8 +18,8 @@ app.use(
   })
 );
 
-// Parse incoming JSON request bodies and cookies
-app.use(express.json());
+// Parse incoming JSON request bodies (with sensible payload limit) and cookies
+app.use(express.json({ limit: '16kb' }));
 app.use(cookieParser());
 
 // Routes
