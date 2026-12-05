@@ -23,3 +23,22 @@
 6. Push the commit to GitHub `main` (`git push origin main`).
 7. Verify that the push succeeded (`git status`, `git ls-remote origin main`, `git log -1`).
 8. Report the commit hash and GitHub status.
+
+
+
+## Frontend UI/UX Standards
+
+- Use shadcn/ui as the primary component library.
+- Use MUI for selected specialized components.
+- Use Sonner for toast notifications.
+- Use Lucide React for icons.
+- Implement loading states for asynchronous operations.
+- Implement password show/hide in login and signup.
+- Ensure all pages are responsive.
+- Follow a consistent color palette and spacing system.
+- Use reusable components.
+- Maintain accessibility and keyboard navigation.
+- Never break existing API integrations.
+- Test desktop, tablet and mobile layouts.
+- Avoid duplicate component libraries for the same purpose.
+- Follow the project's mandatory Git commit and push workflow.

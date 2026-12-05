@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { AuthContext } from './useAuth';
 import {
   fetchCurrentUser,
@@ -56,6 +57,9 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await logoutUser();
+      toast.success('Logged out successfully.', { id: 'auth-logout' });
+    } catch {
+      toast.error('Session ended locally.', { id: 'auth-logout' });
     } finally {
       setUser(null);
     }
