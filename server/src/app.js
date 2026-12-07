@@ -13,8 +13,18 @@ app.disable('x-powered-by');
 // Configure CORS so the React frontend can communicate with credentials (HTTP-only cookies)
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, false);
+      if (origin === env.clientUrl) return callback(null, origin);
+
+      const error = new Error('Origin not allowed by CORS');
+      error.statusCode = 403;
+      return callback(error);
+    },
     credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type'],
+    optionsSuccessStatus: 204,
   })
 );
 
@@ -31,7 +41,11 @@ app.use('/api/reports', reportRoutes);
 // Global error handler (avoids leaking stack traces or internals)
 app.use((err, _req, res, _next) => {
   if (!err.statusCode || err.statusCode >= 500) {
-    console.error(err);
+    if (env.nodeEnv === 'production') {
+      console.error('Request failed:', err.code || err.name || 'unknown error');
+    } else {
+      console.error(err);
+    }
   }
   res.status(err.statusCode || 500).json({
     error: err.statusCode ? err.message : 'Internal server error',
