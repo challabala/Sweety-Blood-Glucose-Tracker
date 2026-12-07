@@ -98,9 +98,36 @@ function sortDailyReadingsBySlot(readings) {
     }));
 }
 
+function getMonthlyTrendData(year, month, readings) {
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const byDate = new Map();
+  for (const reading of readings) {
+    const date = formatReadingDate(reading.readingDate);
+    if (!byDate.has(date)) byDate.set(date, {});
+    byDate.get(date)[reading.slot] = reading.value;
+  }
+
+  const slots = {
+    MORNING: 'morning',
+    AFTER_BREAKFAST: 'afterBreakfast',
+    AFTER_LUNCH: 'afterLunch',
+    AFTER_DINNER: 'afterDinner',
+  };
+  return Array.from({ length: daysInMonth }, (_, index) => {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
+    const values = byDate.get(date) || {};
+    const point = { date, readingCount: Object.keys(values).length };
+    for (const [slot, key] of Object.entries(slots)) {
+      point[key] = values[slot] ?? null;
+    }
+    return point;
+  });
+}
+
 module.exports = {
   getReportDateRanges,
   roundToOneDecimal,
   formatAggregateReport,
   sortDailyReadingsBySlot,
+  getMonthlyTrendData,
 };

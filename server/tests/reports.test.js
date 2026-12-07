@@ -12,6 +12,7 @@ const prisma = require('../src/config/prisma');
 const {
   getReportDateRanges,
   roundToOneDecimal,
+  getMonthlyTrendData,
 } = require('../src/utils/reportHelpers');
 const { getTodayCalendarDate } = require('../src/validators/reading.validator');
 
@@ -45,6 +46,9 @@ function matchesWhere(reading, where = {}) {
       if (time !== where.readingDate.getTime()) return false;
     } else {
       if (where.readingDate.gte && time < where.readingDate.gte.getTime()) {
+        return false;
+      }
+      if (where.readingDate.lt && time >= where.readingDate.lt.getTime()) {
         return false;
       }
       if (where.readingDate.lte && time > where.readingDate.lte.getTime()) {
@@ -192,6 +196,68 @@ describe('Report Helpers (Unit)', () => {
     assert.equal(roundToOneDecimal(115.5), 115.5);
     assert.equal(roundToOneDecimal(120), 120);
     assert.equal(roundToOneDecimal(null), null);
+  });
+
+  it('creates a calendar day for every date including leap day and null slots', () => {
+    const result = getMonthlyTrendData(2024, 2, [
+      { readingDate: new Date('2024-02-29T00:00:00Z'), slot: 'MORNING', value: 95 },
+    ]);
+    assert.equal(result.length, 29);
+    assert.equal(result[28].date, '2024-02-29');
+    assert.equal(result[28].morning, 95);
+    assert.equal(result[28].afterLunch, null);
+    assert.equal(result[28].readingCount, 1);
+  });
+});
+
+describe('Monthly trend API', () => {
+  it('requires authentication and validates month format and future dates', async () => {
+    assert.equal((await request(app).get('/api/reports/monthly-trend?month=2026-01')).status, 401);
+    const { agent } = await registerAgent('monthly-validation@example.com');
+    assert.equal((await agent.get('/api/reports/monthly-trend?month=2026-13')).status, 400);
+    assert.equal((await agent.get('/api/reports/monthly-trend?month=2026-2')).status, 400);
+    const future = new Date();
+    future.setUTCMonth(future.getUTCMonth() + 1);
+    const futureMonth = `${future.getUTCFullYear()}-${String(future.getUTCMonth() + 1).padStart(2, '0')}`;
+    assert.equal((await agent.get(`/api/reports/monthly-trend?month=${futureMonth}`)).status, 400);
+  });
+
+  it('returns daily slot values, nulls and counts for only the authenticated user', async () => {
+    const { agent, user } = await registerAgent('monthly-data@example.com');
+    const { user: other } = await registerAgent('monthly-other@example.com');
+    seedReading(user.id, '2026-12-01', 'MORNING', 95);
+    seedReading(user.id, '2026-12-01', 'AFTER_BREAKFAST', 140);
+    seedReading(user.id, '2026-12-01', 'AFTER_LUNCH', 180);
+    seedReading(user.id, '2026-12-01', 'AFTER_DINNER', 115);
+    seedReading(user.id, '2026-12-02', 'MORNING', 100);
+    seedReading(other.id, '2026-12-02', 'AFTER_LUNCH', 500);
+
+    const res = await agent.get('/api/reports/monthly-trend?month=2026-12');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.month, '2026-12');
+    assert.equal(res.body.data.length, 31);
+    assert.deepEqual(res.body.data[0], {
+      date: '2026-12-01', morning: 95, afterBreakfast: 140,
+      afterLunch: 180, afterDinner: 115, readingCount: 4,
+    });
+    assert.deepEqual(res.body.data[1], {
+      date: '2026-12-02', morning: 100, afterBreakfast: null,
+      afterLunch: null, afterDinner: null, readingCount: 1,
+    });
+    assert.equal(res.body.data[2].readingCount, 0);
+  });
+
+  it('handles empty months and December to January boundaries', async () => {
+    const { agent, user } = await registerAgent('monthly-empty@example.com');
+    seedReading(user.id, '2025-12-31', 'AFTER_DINNER', 125);
+    seedReading(user.id, '2026-01-01', 'MORNING', 90);
+    const dec = await agent.get('/api/reports/monthly-trend?month=2025-12');
+    const jan = await agent.get('/api/reports/monthly-trend?month=2026-01');
+    assert.equal(dec.body.data.length, 31);
+    assert.equal(dec.body.data[30].afterDinner, 125);
+    assert.equal(jan.body.data.length, 31);
+    assert.equal(jan.body.data[0].morning, 90);
+    assert.equal(jan.body.data[1].readingCount, 0);
   });
 });
 

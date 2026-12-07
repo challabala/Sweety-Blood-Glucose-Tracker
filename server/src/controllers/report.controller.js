@@ -7,6 +7,7 @@ const {
   getReportDateRanges,
   formatAggregateReport,
   sortDailyReadingsBySlot,
+  getMonthlyTrendData,
 } = require('../utils/reportHelpers');
 
 const EMPTY_MESSAGES = {
@@ -97,6 +98,38 @@ async function getReports(req, res, next) {
   }
 }
 
+async function getMonthlyTrend(req, res, next) {
+  try {
+    const monthString = req.query.month;
+    if (typeof monthString !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(monthString)) {
+      return res.status(400).json({ error: 'Please provide a valid month in YYYY-MM format.' });
+    }
+
+    const [year, month] = monthString.split('-').map(Number);
+    if (monthString > getTodayCalendarDate().slice(0, 7)) {
+      return res.status(400).json({ error: 'Month cannot be in the future.' });
+    }
+
+    const startUtc = new Date(Date.UTC(year, month - 1, 1));
+    const endUtc = new Date(Date.UTC(year, month, 1));
+    const readings = await prisma.reading.findMany({
+      where: {
+        userId: req.user.id,
+        readingDate: { gte: startUtc, lt: endUtc },
+      },
+      orderBy: [{ readingDate: 'asc' }, { slot: 'asc' }],
+    });
+
+    return res.status(200).json({
+      month: monthString,
+      data: getMonthlyTrendData(year, month, readings),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getReports,
+  getMonthlyTrend,
 };
