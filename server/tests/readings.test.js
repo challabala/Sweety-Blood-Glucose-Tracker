@@ -75,7 +75,7 @@ function createReadingDelegate() {
       return null;
     },
 
-    async findMany({ where }) {
+    async findMany({ where, skip = 0, take = Number.MAX_SAFE_INTEGER, orderBy }) {
       const results = [];
       for (const reading of readingsById.values()) {
         if (matchesReadingWhere(reading, where)) {
@@ -85,9 +85,13 @@ function createReadingDelegate() {
       results.sort((a, b) => {
         const dateDiff = b.readingDate.getTime() - a.readingDate.getTime();
         if (dateDiff !== 0) return dateDiff;
+        if (orderBy?.[1]?.slot) {
+          return ['MORNING', 'AFTER_BREAKFAST', 'AFTER_LUNCH', 'AFTER_DINNER'].indexOf(a.slot) -
+            ['MORNING', 'AFTER_BREAKFAST', 'AFTER_LUNCH', 'AFTER_DINNER'].indexOf(b.slot);
+        }
         return b.createdAt.getTime() - a.createdAt.getTime();
       });
-      return results;
+      return results.slice(skip, skip + take);
     },
 
     async create({ data }) {
@@ -452,6 +456,41 @@ describe('Readings API (/api/readings)', () => {
 
     const afterDelete = await agent.get(`/api/readings/${readingId}`);
     assert.equal(afterDelete.status, 404);
+  });
+
+  it('paginates readings with validated limits and user scoped totals', async () => {
+    const { agent } = await registerAgent('pagination@example.com');
+    const { agent: otherAgent } = await registerAgent('pagination-other@example.com');
+    const date1 = getPastDateString(1);
+    const date2 = getPastDateString(2);
+
+    for (const [date, slot, value] of [
+      [date1, 'AFTER_DINNER', 120],
+      [date1, 'MORNING', 95],
+      [date2, 'AFTER_LUNCH', 150],
+    ]) {
+      assert.equal((await agent.post('/api/readings').send({ readingDate: date, slot, value })).status, 201);
+    }
+    assert.equal((await otherAgent.post('/api/readings').send({ readingDate: date1, slot: 'MORNING', value: 99 })).status, 201);
+
+    const defaults = await agent.get('/api/readings');
+    assert.equal(defaults.status, 200);
+    assert.equal(defaults.body.pagination.currentPage, 1);
+    assert.equal(defaults.body.pagination.limit, 20);
+    assert.equal(defaults.body.pagination.totalItems, 3);
+    assert.equal(defaults.body.pagination.totalPages, 1);
+    assert.equal(defaults.body.readings.length, 3);
+
+    const page = await agent.get('/api/readings?page=2&limit=2');
+    assert.deepEqual(page.body.data.map((reading) => reading.slot), ['AFTER_LUNCH']);
+    assert.equal(page.body.pagination.hasPreviousPage, true);
+    assert.equal(page.body.pagination.hasNextPage, false);
+
+    assert.equal((await agent.get('/api/readings?page=0')).status, 400);
+    assert.equal((await agent.get('/api/readings?page=1.5')).status, 400);
+    assert.equal((await agent.get('/api/readings?limit=101')).status, 400);
+    assert.equal((await agent.get('/api/readings?limit=-1')).status, 400);
+    assert.equal((await agent.get('/api/readings?limit=100')).body.pagination.limit, 100);
   });
 
   it('enforces validations on PUT (duplicate slot, future date, and target-date 4-limit)', async () => {

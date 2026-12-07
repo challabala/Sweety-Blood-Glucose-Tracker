@@ -134,6 +134,29 @@ async function getReadings(req, res, next) {
     const userId = req.user.id;
     const where = { userId };
 
+    const parsePositiveInteger = (rawValue, defaultValue, name, maximum) => {
+      if (rawValue === undefined) return { value: defaultValue };
+      if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue)) {
+        return { error: `${name} must be a positive integer.` };
+      }
+      const value = Number(rawValue);
+      if (!Number.isSafeInteger(value) || value < 1) {
+        return { error: `${name} must be a positive integer.` };
+      }
+      if (maximum && value > maximum) {
+        return { error: `${name} cannot exceed ${maximum}.` };
+      }
+      return { value };
+    };
+
+    const pageResult = parsePositiveInteger(req.query.page, 1, 'Page');
+    const limitResult = parsePositiveInteger(req.query.limit, 20, 'Limit', 100);
+    if (pageResult.error || limitResult.error) {
+      return res.status(400).json({ error: pageResult.error || limitResult.error });
+    }
+    const { value: page } = pageResult;
+    const { value: limit } = limitResult;
+
     if (req.query.date !== undefined) {
       const parsedDate = parseCalendarDate(req.query.date, {
         allowFuture: true,
@@ -144,13 +167,30 @@ async function getReadings(req, res, next) {
       where.readingDate = parsedDate.dateObject;
     }
 
-    const readings = await prisma.reading.findMany({
-      where,
-      orderBy: [{ readingDate: 'desc' }, { createdAt: 'desc' }],
-    });
+    const [readings, totalItems] = await Promise.all([
+      prisma.reading.findMany({
+        where,
+        orderBy: [{ readingDate: 'desc' }, { slot: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.reading.count({ where }),
+    ]);
+    const totalPages = Math.ceil(totalItems / limit);
+    const serializedReadings = readings.map(serializeReading);
 
     return res.status(200).json({
-      readings: readings.map(serializeReading),
+      success: true,
+      data: serializedReadings,
+      readings: serializedReadings,
+      pagination: {
+        currentPage: page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
     });
   } catch (err) {
     return next(err);
