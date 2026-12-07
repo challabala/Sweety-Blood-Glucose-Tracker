@@ -9,7 +9,11 @@ const api = axios.create({
 });
 
 export function getApiErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
-  return err?.response?.data?.error || err?.message || fallback;
+  if (!err?.response) {
+    return 'Unable to connect to the server. Check your connection and try again.';
+  }
+
+  return err.response.data?.error || fallback;
 }
 
 export default api;
