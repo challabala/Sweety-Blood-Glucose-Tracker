@@ -149,7 +149,7 @@ function MonthlyGlucoseChart() {
                   name={series.name}
                   stroke={series.color}
                   strokeWidth={2}
-                  dot={false}
+                  dot={{ r: 3, fill: series.color, strokeWidth: 1 }}
                   activeDot={{ r: 4 }}
                   connectNulls={false}
                 />
