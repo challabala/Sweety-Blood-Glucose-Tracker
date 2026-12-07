@@ -182,7 +182,7 @@ The deployment uses Vercel for the React frontend, Render for the Express API, a
 2. Set **Root Directory** to `client`, **Framework Preset** to Vite, and **Node.js Version** to `24.x`.
 3. Use **Build Command** `npm run build` and **Output Directory** `dist`.
 4. Add the frontend-safe environment variable `VITE_API_URL=https://YOUR-RENDER-SERVICE.onrender.com/api` for Production (and Preview only if Preview should use the same API). Do not add database URLs or JWT secrets to Vercel.
-5. Deploy. `client/vercel.json` routes React Router paths to `index.html`, so direct navigation and page refreshes are served by the SPA.
+5. Deploy. `client/vercel.json` routes React Router paths to `index.html`, so direct navigation and page refreshes are served by the SPA. Vercel serves files found in the deployment filesystem before applying rewrites, so built assets keep their original paths.
 
 ### Render backend
 
