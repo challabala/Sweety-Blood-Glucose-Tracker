@@ -306,10 +306,6 @@ These screenshots were captured from the running application with the public dem
 | Previous-month report | [10-previous-month-report.png](docs/screenshots/10-previous-month-report.png) |
 | Mobile dashboard (375 px) | [11-mobile-dashboard.png](docs/screenshots/11-mobile-dashboard.png) |
 
-## Demo recording guide
-
-See [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) for the 2–3 minute walkthrough and recording steps. No screen recording is included in this repository unless a video file is explicitly added.
-
 ## Notes
 
 ### Assumptions
