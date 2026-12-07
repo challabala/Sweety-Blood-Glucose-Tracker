@@ -1,7 +1,7 @@
 import api from './axios';
 
-export async function fetchReadings(date) {
-  const params = date ? { date } : undefined;
+export async function fetchReadings(date, { page = 1, limit = 20 } = {}) {
+  const params = { page, limit, ...(date ? { date } : {}) };
   const { data } = await api.get('/readings', { params });
   return data;
 }

@@ -5,6 +5,7 @@ import { deleteReading, fetchReadings } from '../api/readings.api';
 import AlertBanner from '../components/AlertBanner';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ReadingPagination from '../components/ReadingPagination';
 import {
   formatDisplayDate,
   getGlucoseStatus,
@@ -18,6 +19,9 @@ function HistoryPage() {
 
   const [readings, setReadings] = useState([]);
   const [dateFilter, setDateFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState(
@@ -31,10 +35,11 @@ function HistoryPage() {
   useEffect(() => {
     let active = true;
 
-    fetchReadings(dateFilter || undefined)
+    fetchReadings(dateFilter || undefined, { page, limit: pageSize })
       .then((data) => {
         if (active) {
           setReadings(data.readings);
+          setPagination(data.pagination);
           setError('');
         }
       })
@@ -52,7 +57,7 @@ function HistoryPage() {
     return () => {
       active = false;
     };
-  }, [dateFilter, refreshTick]);
+  }, [dateFilter, page, pageSize, refreshTick]);
 
   async function handleConfirmDelete() {
     if (!readingToDelete) return;
@@ -63,8 +68,13 @@ function HistoryPage() {
       await deleteReading(readingToDelete.id);
       setReadingToDelete(null);
       setSuccessMessage('Reading deleted successfully.');
-      setLoading(true);
-      setRefreshTick((prev) => prev + 1);
+      if (readings.length === 1 && page > 1) {
+        setLoading(true);
+        setPage((currentPage) => currentPage - 1);
+      } else {
+        setLoading(true);
+        setRefreshTick((prev) => prev + 1);
+      }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Unable to delete reading.'));
       setReadingToDelete(null);
@@ -96,6 +106,7 @@ function HistoryPage() {
             value={dateFilter}
             onChange={(e) => {
               setLoading(true);
+              setPage(1);
               setDateFilter(e.target.value);
             }}
             className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
@@ -105,6 +116,7 @@ function HistoryPage() {
               type="button"
               onClick={() => {
                 setLoading(true);
+                setPage(1);
                 setDateFilter('');
               }}
               className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -253,6 +265,23 @@ function HistoryPage() {
               })}
             </ul>
           </>
+        )}
+        {pagination && pagination.totalItems > 0 && (
+          <ReadingPagination
+            currentPage={page}
+            totalPages={pagination.totalPages}
+            limit={pageSize}
+            loading={loading}
+            onPageChange={(nextPage) => {
+              setLoading(true);
+              setPage(nextPage);
+            }}
+            onLimitChange={(nextLimit) => {
+              setLoading(true);
+              setPageSize(nextLimit);
+              setPage(1);
+            }}
+          />
         )}
       </section>
 
