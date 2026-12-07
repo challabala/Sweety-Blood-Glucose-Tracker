@@ -2,8 +2,8 @@ const app = require('./app');
 const env = require('./config/env');
 const prisma = require('./config/prisma');
 
-const server = app.listen(env.port, '0.0.0.0', () => {
-  console.log(`Sweety API server listening on port ${env.port}`);
+const server = app.listen(env.port, () => {
+  console.log(`Sweety API server running on http://localhost:${env.port}`);
 });
 
 server.on('error', (error) => {

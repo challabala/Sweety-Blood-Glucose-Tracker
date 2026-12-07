@@ -10,30 +10,10 @@ const reportRoutes = require('./routes/report.routes');
 const app = express();
 app.disable('x-powered-by');
 
-const PRODUCTION_CLIENT_ORIGIN = 'https://sweety-blood-glucose-tracker-three.vercel.app';
-const DEVELOPMENT_CLIENT_ORIGIN = 'http://localhost:5173';
-const allowedOrigins = new Set([PRODUCTION_CLIENT_ORIGIN]);
-
-if (env.nodeEnv === 'production') {
-  if (env.clientUrl && env.clientUrl !== DEVELOPMENT_CLIENT_ORIGIN) {
-    allowedOrigins.add(env.clientUrl);
-  }
-} else {
-  allowedOrigins.add(DEVELOPMENT_CLIENT_ORIGIN);
-  if (env.clientUrl) allowedOrigins.add(env.clientUrl);
-}
-
 // Configure CORS so the React frontend can communicate with credentials (HTTP-only cookies)
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, false);
-      if (allowedOrigins.has(origin)) return callback(null, origin);
-
-      const error = new Error('Origin not allowed by CORS');
-      error.statusCode = 403;
-      return callback(error);
-    },
+    origin: env.clientUrl,
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

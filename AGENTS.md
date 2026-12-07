@@ -19,10 +19,12 @@
 2. Test the completed changes (lint, build, server/API/UI checks as applicable).
 3. Review the Git status and diff (`git status`, `git diff`).
 4. Stage only the relevant files (`git add ...`, verifying no secrets or build artifacts are staged).
-5. Create a meaningful Conventional Commit (e.g., `feat: ...`, `fix: ...`, `chore: ...`, `docs: ...`).
+5. Create a short, natural commit message that clearly describes the change (for example, `Add pagination to reading history`). Conventional Commit prefixes are optional; avoid vague messages such as `Changes` or `Final update`.
 6. Push the commit to GitHub `main` (`git push origin main`).
 7. Verify that the push succeeded (`git status`, `git ls-remote origin main`, `git log -1`).
 8. Report the commit hash and GitHub status.
+
+- Do not rewrite published history, amend published commits, or force-push.
 
 
 
