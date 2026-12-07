@@ -14,19 +14,21 @@ Sweety helps individuals track up to four daily blood glucose readings across st
 
 - **User Authentication:** Register, login, logout, and persistent session verification (`GET /api/auth/me`) using `bcrypt` password hashing and HTTP-only JWT cookies.
 - **Glucose Reading CRUD:** Create, view, filter by date, update, and delete glucose readings with confirmation prompts.
+- **Paginated Reading History:** Browse readings 10, 20, or 50 at a time; the API defaults to 20 and supports up to 100 per page.
 - **Strict Business Validations:**
   - Glucose value required and constrained to integer values between `40` and `600` mg/dl.
   - Strictly validates calendar dates (`YYYY-MM-DD`) and prevents future dates.
   - Enforces one reading per slot per date per user via PostgreSQL unique constraint (`@@unique([userId, readingDate, slot])`).
   - Enforces a maximum of four readings per day per user safely under concurrent requests using serializable transactions.
 - **Reports & Analytics:** Database-aggregated **Daily**, **Month-to-Date**, and **Previous-Month** reports (highest, lowest, 1-decimal rounded average, count, and friendly empty-state messages), including clean December-to-January year transitions.
+- **Monthly Glucose Trends:** Responsive Recharts line chart for morning, after-breakfast, after-lunch, and after-dinner readings, with calendar-day gaps and a month selector.
 - **Responsive Healthcare UI:** Clean desktop and mobile interface built with React, Tailwind CSS, React Router, and Axios.
 
 ---
 
 ## Technology Stack
 
-- **Frontend:** React.js (Vite), JavaScript, Tailwind CSS v4, React Router, Axios
+- **Frontend:** React.js (Vite), JavaScript, Tailwind CSS v4, React Router, Axios, Recharts
 - **Backend:** Node.js, Express.js v5, JavaScript, Prisma ORM v6
 - **Database:** PostgreSQL (Neon cloud database)
 - **Authentication & Security:** JWT (`jsonwebtoken`), `bcrypt`, `cookie-parser`, HTTP-only cookies, CORS credentials
@@ -207,7 +209,7 @@ All protected endpoints authenticate via the HTTP-only `sweety_token` cookie (`w
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/readings` | Protected | Create reading `{ readingDate, slot, value }` |
-| `GET` | `/api/readings` | Protected | List authenticated user's readings (optional `?date=YYYY-MM-DD`) |
+| `GET` | `/api/readings` | Protected | List authenticated user's readings (optional `?date=YYYY-MM-DD`, `?page=1`, `?limit=20`; limit maximum is 100). Returns `data` and `pagination` metadata; `readings` is retained for compatibility. |
 | `GET` | `/api/readings/:id` | Protected | Get a single reading owned by the authenticated user |
 | `PUT` | `/api/readings/:id` | Protected | Update reading `{ readingDate, slot, value }` |
 | `DELETE` | `/api/readings/:id` | Protected | Delete reading owned by the authenticated user |
@@ -216,6 +218,7 @@ All protected endpoints authenticate via the HTTP-only `sweety_token` cookie (`w
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/reports?date=YYYY-MM-DD` | Protected | Returns `daily`, `monthToDate`, and `previousMonth` stats + daily readings |
+| `GET` | `/api/reports/monthly-trend?month=YYYY-MM` | Protected | Returns one point per day with four slot values (`null` when missing) and that day's `readingCount`; future months are rejected. |
 
 ---
 
@@ -261,6 +264,6 @@ After running `npm run prisma:seed` in `server/`, sign in at `http://localhost:5
 ## Improvements for Future Versions
 
 - Password reset / email verification flow and profile settings (e.g., unit preference `mg/dl` vs `mmol/L`).
-- Interactive trend charts (7-day, 30-day, and slot-by-slot comparisons) and CSV/PDF export for doctor visits.
+- 7-day and 30-day trend views and CSV/PDF export for doctor visits.
 - Optional notes/tags per reading (medication, meal details, exercise).
 - Rate limiting on `/api/auth/login` and `/api/auth/register` plus automated Playwright browser CI tests.
