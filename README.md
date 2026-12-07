@@ -219,7 +219,7 @@ Set `VITE_API_URL` only in Vercel, to the Render base URL ending in `/api`. Keep
 
 ### CORS and authentication
 
-The backend allows the single exact origin in `CLIENT_URL`, with credentialed requests and CORS preflight handling. Set that to the Vercel origin without a trailing slash. Local development continues to use `http://localhost:5173` by default. Do not use a wildcard origin with credentials.
+The backend allows the exact production Vercel origin and the exact `CLIENT_URL` configured in Render, with credentialed requests and CORS preflight handling. Set `CLIENT_URL` to the Vercel origin without a trailing slash. `http://localhost:5173` is allowed only outside production. Do not use a wildcard origin with credentials. Axios normalizes `VITE_API_URL` so the `/api` prefix is present exactly once.
 
 Production auth cookies are HttpOnly, Secure, `SameSite=None`, and use `Path=/`; Axios sends credentials. Vercel and Render default domains are cross-site, and some browser privacy settings block third-party cookies. Test signup, login, authenticated routes, and logout in the deployed browser. If cookie policy blocks sessions, use app and API custom domains under the same registrable domain (for example, `app.example.com` and `api.example.com`) and retain the exact-origin CORS rule. Do not switch JWTs to local storage or weaken cookie security.
 
