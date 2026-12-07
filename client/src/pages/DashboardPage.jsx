@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/axios';
 import { deleteReading } from '../api/readings.api';
@@ -14,6 +14,8 @@ import {
   getSlotLabel,
   getTodayDateString,
 } from '../utils/readings';
+
+const MonthlyGlucoseChart = lazy(() => import('../components/MonthlyGlucoseChart'));
 
 function DashboardPage() {
   const { user } = useAuth();
@@ -168,6 +170,10 @@ function DashboardPage() {
               accent="sky"
             />
           </section>
+
+          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-2xl bg-slate-100" />}>
+            <MonthlyGlucoseChart />
+          </Suspense>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex flex-col justify-between gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
