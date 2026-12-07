@@ -114,7 +114,7 @@ npm ci
 
    In PowerShell, `Copy-Item server/.env.example server/.env` and `Copy-Item client/.env.example client/.env` do the same.
 
-3. Set `DATABASE_URL` in `server/.env` to the Neon connection string. Set a private random `JWT_SECRET` of at least 32 characters. Do not commit either `.env` file.
+3. Set `DATABASE_URL` in `server/.env` to Neon’s pooled connection string for runtime queries, and `DIRECT_URL` to Neon’s direct, unpooled connection string for migrations. Set a private random `JWT_SECRET` of at least 32 characters. Do not commit either `.env` file.
 4. Keep `CLIENT_URL` aligned with the frontend origin and `VITE_API_URL` aligned with the backend API URL. The defaults below are for local development.
 5. Apply the checked-in migration, generate Prisma Client, and seed the public demonstration account:
 
@@ -133,7 +133,8 @@ The seed command is safe to run again: it reuses its dedicated demo account and 
 
 | Variable | Required | Purpose | Local default/example |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection used by Prisma | `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require` |
+| `DATABASE_URL` | Yes | Pooled PostgreSQL connection used by the application | `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require` |
+| `DIRECT_URL` | Yes for Prisma commands | Unpooled PostgreSQL connection used by Prisma migrations | `postgresql://USER:PASSWORD@DIRECT_HOST/DATABASE?sslmode=require` |
 | `JWT_SECRET` | Yes for authentication | Signs and verifies session JWTs; use a private random value | `replace_with_a_secure_random_secret_at_least_32_chars` |
 | `PORT` | No | Express listening port | `5000` |
 | `CLIENT_URL` | No | Allowed credentialed CORS origin | `http://localhost:5173` |
@@ -170,6 +171,68 @@ npm run dev
 ```
 
 Vite serves the app at `http://localhost:5173`.
+
+## Production deployment
+
+The deployment uses Vercel for the React frontend, Render for the Express API, and Neon PostgreSQL for data. Replace every placeholder below with the actual URL shown by the relevant provider; no production domain is assumed here.
+
+### Vercel frontend
+
+1. Import the GitHub repository and select the `main` branch.
+2. Set **Root Directory** to `client`, **Framework Preset** to Vite, and **Node.js Version** to `24.x`.
+3. Use **Build Command** `npm run build` and **Output Directory** `dist`.
+4. Add the frontend-safe environment variable `VITE_API_URL=https://YOUR-RENDER-SERVICE.onrender.com/api` for Production (and Preview only if Preview should use the same API). Do not add database URLs or JWT secrets to Vercel.
+5. Deploy. `client/vercel.json` routes React Router paths to `index.html`, so direct navigation and page refreshes are served by the SPA.
+
+### Render backend
+
+Create a **Node Web Service** connected to this repository's `main` branch. Configure:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `server` |
+| Node Version | `24.22.1` (`NODE_VERSION`) |
+| Build Command | `npm ci --include=dev && npm run prisma:generate` |
+| Pre-Deploy Command | `npx prisma migrate deploy` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+
+The pre-deploy command applies only checked-in migrations and does not reset data. Render offers pre-deploy commands on paid web services; if the selected plan does not offer one, run `npx prisma migrate deploy` as a one-off command before deploying the new backend version. Do not replace migrations with `prisma db push`.
+
+Node.js 24 is supported by Vite 8. Render supplies `PORT`; the API binds to `0.0.0.0` and uses that value.
+
+### Production environment variables
+
+Set these in the Render service dashboard. Keep secret values private and do not add them to Git:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Neon pooled PostgreSQL connection string (`sslmode=require`) |
+| `DIRECT_URL` | Neon direct, unpooled PostgreSQL connection string (`sslmode=require`) |
+| `JWT_SECRET` | A newly generated, private random secret of at least 32 characters |
+| `CLIENT_URL` | Exact Vercel production origin, e.g. `https://YOUR-PROJECT.vercel.app` |
+| `JWT_EXPIRES_IN` | `7d` (or your chosen session duration) |
+| `COOKIE_NAME` | `sweety_token` (or your chosen cookie name) |
+
+Set `VITE_API_URL` only in Vercel, to the Render base URL ending in `/api`. Keep the `/api` suffix exactly once. `DATABASE_URL`, `DIRECT_URL`, and `JWT_SECRET` are backend-only values. The database must already contain the checked-in migration history before `migrate deploy` runs; take a backup before any production schema change.
+
+### CORS and authentication
+
+The backend allows the single exact origin in `CLIENT_URL`, with credentialed requests and CORS preflight handling. Set that to the Vercel origin without a trailing slash. Local development continues to use `http://localhost:5173` by default. Do not use a wildcard origin with credentials.
+
+Production auth cookies are HttpOnly, Secure, `SameSite=None`, and use `Path=/`; Axios sends credentials. Vercel and Render default domains are cross-site, and some browser privacy settings block third-party cookies. Test signup, login, authenticated routes, and logout in the deployed browser. If cookie policy blocks sessions, use app and API custom domains under the same registrable domain (for example, `app.example.com` and `api.example.com`) and retain the exact-origin CORS rule. Do not switch JWTs to local storage or weaken cookie security.
+
+### Deployment checks and troubleshooting
+
+- Open `https://YOUR-RENDER-SERVICE.onrender.com/api/health`; it should return HTTP 200 JSON. Use the actual Render URL from its dashboard.
+- Open the Vercel URL and refresh `/login`, `/register`, `/dashboard`, `/history`, and `/reports` to check the SPA fallback and protected-route behavior.
+- If API calls fail, confirm `VITE_API_URL` ends in `/api`, redeploy Vercel after changing it, and confirm `CLIENT_URL` exactly matches the browser's Vercel origin.
+- If Render fails during build or pre-deploy, check that `DATABASE_URL` and `DIRECT_URL` are both configured, that the direct Neon URL is unpooled, and that the migration completed. Never paste connection strings into logs or support tickets.
+- If login appears successful but the next request is unauthenticated, inspect browser cookie settings and use same-site custom domains if third-party cookies are blocked.
+- Check Render deploy logs for startup errors and the Vercel build log for client errors. Do not put secret values in logs.
+
+Once Vercel and Render are connected to GitHub, future pushes to the linked `main` branch trigger deployments. This repository is prepared for those dashboard settings; no production deployment is claimed until the services are configured and verified.
 
 ## API documentation
 
